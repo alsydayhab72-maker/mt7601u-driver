@@ -1,0 +1,37 @@
+name: Build MT7601U
+
+on:
+  workflow_dispatch:
+
+jobs:
+  prepare-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and Prepare MT7601U Source
+        run: |
+          mkdir -p out/mt7601u
+          REPO=$(printf '%s/%s/%s' "https://github.com" "torvalds" "linux.git")
+          git clone --depth=1 --branch v6.12 --filter=blob:none --sparse "$REPO" linux-src
+          cd linux-src
+          git sparse-checkout set drivers/net/wireless/mediatek/mt7601u
+          cp -r drivers/net/wireless/mediatek/mt7601u/* ../out/mt7601u/
+          cd ..
+          sed -i 's/obj-$(CONFIG_MT7601U)/obj-m/g' out/mt7601u/Makefile
+
+      - name: Upload Module Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mt7601u
+          path: out/
+
+  build-module:
+    needs: prepare-source
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build MT7601U for Android 16 GKI 6.12
+        uses: feicong/android-kernel-build-action@v2
+        with:
+          tag: android16-6.12
+          arch: aarch64
+          module-path: mt7601u
+          module-name: mt7601u
